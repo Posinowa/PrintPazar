@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
@@ -17,9 +19,8 @@ export default function Login() {
     const { login, user, loading } = useAuth();
     const router = useRouter();
 
-    // 🔁 Kullanıcı değiştiğinde yönlendirme yap
     useEffect(() => {
-        if (!loading && user && typeof user.role === "string") {
+        if (!loading && user) {
             if (user.role === "buyer") {
                 router.replace("/profile/buyer");
             } else if (user.role === "seller") {
@@ -30,8 +31,6 @@ export default function Login() {
         }
     }, [user, loading]);
 
-
-
     if (loading) return null;
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -41,8 +40,15 @@ export default function Login() {
 
         try {
             await login(email, password);
-            // ❌ router.push yapmıyoruz — yönlendirme yukarıdaki useEffect'te
         } catch (error: any) {
+            if (error.code === "EMAIL_NOT_VERIFIED") {
+                router.push("/verify_email");
+                return;
+            }
+            if (error.code === "auth/too-many-requests") {
+                setError("Çok fazla deneme yapıldı. Lütfen 10-15 dakika sonra tekrar deneyin.");
+                return;
+            }
             setError("Giriş yapılırken bir hata oluştu. Lütfen bilgilerinizi kontrol edin.");
         } finally {
             setLoadingForm(false);

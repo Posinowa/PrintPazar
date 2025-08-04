@@ -1,10 +1,12 @@
+import type { User as FirebaseUser } from "firebase/auth";
+
 export type Role = "buyer" | "seller";
 
 export interface User {
     id: string;
     email: string;
     displayName: string;
-    role: Role; // 👈 Güncellendi
+    role: Role;
     createdAt: Date;
     profile: {
         phone?: string;
@@ -22,7 +24,7 @@ export interface AuthContextType {
         email: string,
         password: string,
         displayName: string,
-        role: Role // 👈 Güncellendi
-    ) => Promise<void>;
+        role: Role
+    ) => Promise<{ user: FirebaseUser }>; // ✅ GÜNCELLENDİ
     logout: () => Promise<void>;
 }

@@ -27,7 +27,7 @@ export default function Register() {
 
     useEffect(() => {
         if (!authLoading && user) {
-            router.replace("/profile");
+            router.replace("/verify_email"); // Doğrudan doğrulama sayfasına
         }
     }, [user, authLoading, router]);
 
@@ -57,9 +57,18 @@ export default function Register() {
                 formData.displayName,
                 formData.role
             );
-            router.push("/profile");
-        } catch (error) {
-            setError("Kayıt olurken bir hata oluştu. Lütfen tekrar deneyin.");
+
+            router.replace("/verify_email");
+        } catch (error: any) {
+            console.error("🔥 Kayıt hatası:", error);
+
+            if (error.code === "auth/email-already-in-use") {
+                setError("Bu e-posta zaten kayıtlı. Giriş yapmayı deneyin.");
+            } else if (error.code === "auth/too-many-requests") {
+                setError("Çok fazla deneme yapıldı. Lütfen sonra tekrar deneyin.");
+            } else {
+                setError("Kayıt olurken bir hata oluştu. Lütfen tekrar deneyin.");
+            }
         } finally {
             setLoading(false);
         }
@@ -76,7 +85,6 @@ export default function Register() {
                     <CardTitle className="text-2xl font-bold">Kayıt Ol</CardTitle>
                     <p className="text-gray-600">PrintPazar'a katılın</p>
                 </CardHeader>
-
                 <CardContent>
                     <form onSubmit={handleSubmit} className="space-y-4">
                         {error && (
@@ -155,15 +163,14 @@ export default function Register() {
                             />
                         </div>
 
-                        {/* Hesap tipi seçimi */}
                         <div>
                             <label className="block text-sm font-medium text-gray-700 mb-3">Hesap Tipi</label>
                             <div className="grid grid-cols-2 gap-3">
                                 <button
                                     type="button"
                                     className={`p-4 border-2 rounded-lg text-center transition-all ${formData.role === "buyer"
-                                        ? "border-orange-500 bg-orange-50 text-orange-700"
-                                        : "border-gray-200 hover:border-gray-300"
+                                            ? "border-orange-500 bg-orange-50 text-orange-700"
+                                            : "border-gray-200 hover:border-gray-300"
                                         }`}
                                     onClick={() => setFormData({ ...formData, role: "buyer" })}
                                 >
@@ -175,8 +182,8 @@ export default function Register() {
                                 <button
                                     type="button"
                                     className={`p-4 border-2 rounded-lg text-center transition-all ${formData.role === "seller"
-                                        ? "border-orange-500 bg-orange-50 text-orange-700"
-                                        : "border-gray-200 hover:border-gray-300"
+                                            ? "border-orange-500 bg-orange-50 text-orange-700"
+                                            : "border-gray-200 hover:border-gray-300"
                                         }`}
                                     onClick={() => setFormData({ ...formData, role: "seller" })}
                                 >

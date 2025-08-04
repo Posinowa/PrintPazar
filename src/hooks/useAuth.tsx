@@ -1,17 +1,22 @@
-"use client"
+"use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+    createContext,
+    useContext,
+    useEffect,
+    useState,
+    type ReactNode,
+} from "react";
 import {
     signInWithEmailAndPassword,
     createUserWithEmailAndPassword,
     signOut,
     onAuthStateChanged,
     updateProfile,
+    sendEmailVerification,
 } from "firebase/auth";
 import { doc, setDoc, getDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
-
-// Eğer /types/user.ts içindeyse orada da `userType` => `role` olarak değiştir
 import type { User, AuthContextType } from "@/types/user";
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -30,7 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                         id: firebaseUser.uid,
                         email: firebaseUser.email!,
                         displayName: firebaseUser.displayName!,
-                        role: userData.role, // 👈 Güncel alan
+                        role: userData.role,
                         createdAt: userData.createdAt?.toDate?.() ?? new Date(),
                         profile: userData.profile || {},
                     });
@@ -45,26 +50,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, []);
 
     const login = async (email: string, password: string) => {
-        await signInWithEmailAndPassword(auth, email, password);
+        const { user } = await signInWithEmailAndPassword(auth, email, password);
+
+        if (!user.emailVerified) {
+            await signOut(auth); // email doğrulanmadıysa çıkış yap
+            const error: any = new Error("Email not verified");
+            error.code = "EMAIL_NOT_VERIFIED";
+            throw error;
+        }
     };
 
     const register = async (
         email: string,
         password: string,
         displayName: string,
-        role: "buyer" | "seller" // 👈 Burada artık `role` kullanılıyor
+        role: "buyer" | "seller"
     ) => {
         const { user: firebaseUser } = await createUserWithEmailAndPassword(auth, email, password);
 
         await updateProfile(firebaseUser, { displayName });
+        await sendEmailVerification(firebaseUser); // ✅ sadece burada gönderiyoruz
 
         await setDoc(doc(db, "users", firebaseUser.uid), {
             email,
             displayName,
-            role, // 👈 Burada da
+            role,
             createdAt: new Date(),
             profile: {},
         });
+
+        return { user: firebaseUser };
     };
 
     const logout = async () => {

@@ -6,6 +6,8 @@ import { useAuth } from "@/hooks/useAuth";
 export default function Header() {
     const { user, loading } = useAuth();
     const router = useRouter();
+    const isEmailVerifyPage = router.pathname === "/verify_email";
+
 
     if (loading) return null; // kullanıcı durumu belli olmadan gösterme
 
@@ -29,7 +31,6 @@ export default function Header() {
                 <Link href="/kesfet">keşfet</Link>
                 {!user ? (
                     <>
-                        <Link href="/auth/Login">Giriş Yap</Link>
                         <Link
                             href="/auth/Register"
                             className="bg-orange-500 text-white px-4 py-2 rounded-md hover:bg-orange-600"
