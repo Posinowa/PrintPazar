@@ -27,11 +27,9 @@ export default function Register() {
 
     useEffect(() => {
         if (!authLoading && user) {
-            router.replace("/verify_email"); // Doğrudan doğrulama sayfasına
+            router.replace("/verify_email");
         }
     }, [user, authLoading, router]);
-
-    if (authLoading) return null;
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -57,11 +55,9 @@ export default function Register() {
                 formData.displayName,
                 formData.role
             );
-
             router.replace("/verify_email");
         } catch (error: any) {
             console.error("🔥 Kayıt hatası:", error);
-
             if (error.code === "auth/email-already-in-use") {
                 setError("Bu e-posta zaten kayıtlı. Giriş yapmayı deneyin.");
             } else if (error.code === "auth/too-many-requests") {
@@ -77,6 +73,8 @@ export default function Register() {
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
+
+    if (authLoading) return null;
 
     return (
         <div className="min-h-[80vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
@@ -169,8 +167,8 @@ export default function Register() {
                                 <button
                                     type="button"
                                     className={`p-4 border-2 rounded-lg text-center transition-all ${formData.role === "buyer"
-                                            ? "border-orange-500 bg-orange-50 text-orange-700"
-                                            : "border-gray-200 hover:border-gray-300"
+                                        ? "border-orange-500 bg-orange-50 text-orange-700"
+                                        : "border-gray-200 hover:border-gray-300"
                                         }`}
                                     onClick={() => setFormData({ ...formData, role: "buyer" })}
                                 >
@@ -182,8 +180,8 @@ export default function Register() {
                                 <button
                                     type="button"
                                     className={`p-4 border-2 rounded-lg text-center transition-all ${formData.role === "seller"
-                                            ? "border-orange-500 bg-orange-50 text-orange-700"
-                                            : "border-gray-200 hover:border-gray-300"
+                                        ? "border-orange-500 bg-orange-50 text-orange-700"
+                                        : "border-gray-200 hover:border-gray-300"
                                         }`}
                                     onClick={() => setFormData({ ...formData, role: "seller" })}
                                 >

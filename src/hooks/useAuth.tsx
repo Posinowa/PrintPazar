@@ -1,3 +1,4 @@
+// src/hooks/useAuth.tsx
 "use client";
 
 import {
@@ -53,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { user } = await signInWithEmailAndPassword(auth, email, password);
 
         if (!user.emailVerified) {
-            await signOut(auth); // email doğrulanmadıysa çıkış yap
+            await signOut(auth);
             const error: any = new Error("Email not verified");
             error.code = "EMAIL_NOT_VERIFIED";
             throw error;
@@ -66,10 +67,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         displayName: string,
         role: "buyer" | "seller"
     ) => {
-        const { user: firebaseUser } = await createUserWithEmailAndPassword(auth, email, password);
+        const { user: firebaseUser } = await createUserWithEmailAndPassword(
+            auth,
+            email,
+            password
+        );
 
         await updateProfile(firebaseUser, { displayName });
-        await sendEmailVerification(firebaseUser); // ✅ sadece burada gönderiyoruz
 
         await setDoc(doc(db, "users", firebaseUser.uid), {
             email,
@@ -79,6 +83,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             profile: {},
         });
 
+        // ✅ Ortama göre URL belirle
+        const redirectUrl =
+            process.env.NODE_ENV === "development"
+                ? "http://localhost:3000/email_verify_confirmed"
+                : "https://printpazar.com/email_verify_confirmed";
+
+        await sendEmailVerification(firebaseUser, {
+            url: redirectUrl,
+            handleCodeInApp: false, // çünkü yönlendirme yapıyoruz
+        });
+
         return { user: firebaseUser };
     };
 
@@ -86,15 +101,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await signOut(auth);
     };
 
-    const value = {
-        user,
-        loading,
-        login,
-        register,
-        logout,
-    };
-
-    return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+    return (
+        <AuthContext.Provider
+            value={{ user, loading, login, register, logout }}
+        >
+            {children}
+        </AuthContext.Provider>
+    );
 }
 
 export function useAuth() {
