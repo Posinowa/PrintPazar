@@ -1,4 +1,3 @@
-// src/hooks/useAuth.tsx
 "use client";
 
 import {
@@ -29,6 +28,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
             if (firebaseUser) {
+                await firebaseUser.reload(); // ✅ emailVerified bilgisini güncelle
+
+                if (!firebaseUser.emailVerified) {
+                    setUser(null); // ❌ Doğrulanmamış kullanıcı uygulamada görünmez
+                    setLoading(false);
+                    return;
+                }
+
                 const userDoc = await getDoc(doc(db, "users", firebaseUser.uid));
                 if (userDoc.exists()) {
                     const userData = userDoc.data();
@@ -53,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const login = async (email: string, password: string) => {
         const { user } = await signInWithEmailAndPassword(auth, email, password);
 
+        await user.reload(); // emailVerified en güncel olsun
         if (!user.emailVerified) {
             await signOut(auth);
             const error: any = new Error("Email not verified");
@@ -83,15 +91,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             profile: {},
         });
 
-        // ✅ Ortama göre URL belirle
         const redirectUrl =
             process.env.NODE_ENV === "development"
-                ? "http://localhost:3000/email_verify_confirmed"
-                : "https://printpazar.com/email_verify_confirmed";
+                ? "http://localhost:3000/verify_email"
+                : "https://printpazar.com/verify_email";
 
         await sendEmailVerification(firebaseUser, {
             url: redirectUrl,
-            handleCodeInApp: false, // çünkü yönlendirme yapıyoruz
+            handleCodeInApp: false,
         });
 
         return { user: firebaseUser };

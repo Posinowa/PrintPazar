@@ -1,51 +1,29 @@
 "use client";
-
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/router";
-import { sendEmailVerification } from "firebase/auth";
+import { sendEmailVerification, signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { useAuth } from "@/hooks/useAuth";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Mail, Clock, CheckCircle, RefreshCw, LogOut } from 'lucide-react';
+
+const COUNTDOWN_DURATION = 150; // 150 saniye
 
 export default function VerifyEmailPage() {
     const { user } = useAuth();
     const router = useRouter();
+    const [timeLeft, setTimeLeft] = useState<number>(COUNTDOWN_DURATION);
+    const [status, setStatus] = useState<"counting" | "expired" | "verified">("counting");
+    const [error, setError] = useState<string>("");
+    const [info, setInfo] = useState<string>("");
+    const [emailSent, setEmailSent] = useState(false);
+    const timerRef = useRef<NodeJS.Timeout | null>(null);
+    const emailCheckRef = useRef<NodeJS.Timeout | null>(null);
 
-    const [sent, setSent] = useState(false);
-    const [error, setError] = useState("");
-    const [resendDisabled, setResendDisabled] = useState(false);
-    const [timer, setTimer] = useState(60); // 60 saniyelik sayaç
-
-    // Kullanıcı doğrulanmadan sayfaya geldiyse yönlendir
-    useEffect(() => {
-        if (!user) {
-            router.replace("/auth/Login");
-            return;
-        }
-
-        const now = Date.now();
-        localStorage.setItem("emailVerifyStart", now.toString()); // ⏱️ Sayaç başlangıcını kaydet
-
-        // Sayaç başlat
-        const countdown = setInterval(() => {
-            const start = parseInt(localStorage.getItem("emailVerifyStart") || "0", 10);
-            const elapsed = Math.floor((Date.now() - start) / 1000);
-            const remaining = 60 - elapsed;
-            setTimer(remaining);
-
-            if (remaining <= 0) {
-                clearInterval(countdown);
-            }
-        }, 1000);
-
-        return () => clearInterval(countdown);
-    }, [user]);
-
-    const handleResend = async () => {
-        const firebaseUser = auth.currentUser;
-
-        if (!firebaseUser) {
+    const sendVerificationEmail = async () => {
+        const currentUser = auth.currentUser;
+        if (!currentUser) {
             setError("Kullanıcı oturumu bulunamadı.");
             return;
         }
@@ -53,93 +31,263 @@ export default function VerifyEmailPage() {
         try {
             const redirectUrl =
                 process.env.NODE_ENV === "development"
-                    ? "http://localhost:3000/email_verify_confirmed"
-                    : "https://printpazar.com/email_verify_confirmed";
+                    ? "http://localhost:3000/verify_email"
+                    : "https://printpazar.com/verify_email";
 
-            await sendEmailVerification(firebaseUser, {
+            await sendEmailVerification(currentUser, {
                 url: redirectUrl,
                 handleCodeInApp: false,
             });
 
-            setSent(true);
             setError("");
-            setResendDisabled(true);
-
-            setTimeout(() => {
-                setResendDisabled(false);
-                setSent(false);
-            }, 30000);
+            setInfo("Doğrulama e-postası başarıyla gönderildi! 📧");
+            setEmailSent(true);
         } catch (err: any) {
-            console.error("❌ Yeniden gönderim hatası:", err);
+            console.error("E-posta gönderilemedi:", err.code, err.message);
             if (err.code === "auth/too-many-requests") {
-                setError("Çok fazla deneme yapıldı. Lütfen biraz bekleyin.");
+                setError("Çok fazla deneme yapıldı. Lütfen birkaç dakika sonra tekrar deneyin.");
             } else {
-                setError("Doğrulama e-postası tekrar gönderilemedi.");
+                setError("Doğrulama e-postası gönderilemedi. Lütfen tekrar deneyin.");
             }
         }
     };
 
-    const handleReload = async () => {
-        try {
-            await auth.currentUser?.reload();
-            if (auth.currentUser?.emailVerified) {
-                router.replace("/keşfet");
-            } else {
-                router.reload(); // eğer hâlâ doğrulanmadıysa sadece sayfayı yenile
+    const startCountdown = () => {
+        if (timerRef.current) clearInterval(timerRef.current);
+
+        setTimeLeft(COUNTDOWN_DURATION);
+        setStatus("counting");
+
+        timerRef.current = setInterval(() => {
+            setTimeLeft((prev) => {
+                if (prev <= 1) {
+                    clearInterval(timerRef.current!);
+                    setStatus("expired");
+                    return 0;
+                }
+                return prev - 1;
+            });
+        }, 1000);
+    };
+
+    const startEmailVerificationCheck = () => {
+        if (emailCheckRef.current) clearInterval(emailCheckRef.current);
+
+        emailCheckRef.current = setInterval(async () => {
+            const currentUser = auth.currentUser;
+            if (!currentUser) return;
+
+            await currentUser.reload();
+            if (currentUser.emailVerified) {
+                clearInterval(emailCheckRef.current!);
+                clearInterval(timerRef.current!);
+                setStatus("verified");
+                setTimeout(() => {
+                    router.replace("/profile");
+                }, 2000);
             }
-        } catch (err) {
-            console.error("❌ Sayfa yenileme hatası:", err);
-        }
+        }, 3000);
+    };
+
+    const handleResendEmail = async () => {
+        setError("");
+        setInfo("");
+        await sendVerificationEmail();
+        startCountdown();
+    };
+
+    useEffect(() => {
+        startCountdown();
+
+        const initializeVerification = async () => {
+            await sendVerificationEmail();
+            startEmailVerificationCheck();
+        };
+
+        initializeVerification();
+
+        return () => {
+            if (timerRef.current) clearInterval(timerRef.current);
+            if (emailCheckRef.current) clearInterval(emailCheckRef.current);
+        };
+    }, []);
+
+    const formatTime = (seconds: number) => {
+        const min = Math.floor(seconds / 60).toString().padStart(2, "0");
+        const sec = (seconds % 60).toString().padStart(2, "0");
+        return `${min}:${sec}`;
     };
 
     return (
-        <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
-            <Card className="w-full max-w-md">
-                <CardHeader className="text-center">
-                    <CardTitle className="text-2xl font-bold">E-posta Doğrulama</CardTitle>
-                    <p className="text-gray-600 text-sm">
-                        E-posta adresinize doğrulama bağlantısı gönderildi. Gelen kutunuzu kontrol edin.
-                    </p>
-                    <p className="text-sm text-gray-400 mt-2">
-                        Bu bağlantı <strong>1 dakika</strong> boyunca geçerlidir.
-                    </p>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    {sent && (
-                        <div className="text-green-600 bg-green-50 border border-green-200 px-4 py-2 rounded">
-                            Doğrulama e-postası tekrar gönderildi!
-                        </div>
-                    )}
-                    {error && (
-                        <div className="text-red-600 bg-red-50 border border-red-200 px-4 py-2 rounded">
-                            {error}
-                        </div>
-                    )}
-
-                    <Button
-                        onClick={handleResend}
-                        className="w-full"
-                        variant="orange"
-                        disabled={resendDisabled}
+        <div
+            className="min-h-screen flex items-center justify-center p-4"
+            style={{
+                background: `linear-gradient(135deg, ${`#F3F4F6`} 0%, ${`#F3F4F6`} 100%)`
+            }}
+        >
+            <div className="w-full max-w-md">
+                {/* Ana Kart */}
+                <Card className="shadow-2xl border-0 bg-white backdrop-blur-sm">
+                    <CardHeader
+                        className="text-center pb-6 text-white rounded-t-lg"
+                        style={{
+                            background: `linear-gradient(135deg, #2563EB 0%, #1d4ed8 100%)`
+                        }}
                     >
-                        {resendDisabled ? "30 sn bekleyin..." : "Doğrulama E-postasını Tekrar Gönder"}
-                    </Button>
-
-                    <p className="text-center text-sm text-gray-500">
-                        Doğrulama yaptıysanız{" "}
-                        <button
-                            onClick={handleReload}
-                            className="text-orange-600 underline font-medium ml-1"
+                        <div
+                            className="mx-auto w-16 h-16 rounded-full flex items-center justify-center mb-4"
+                            style={{ backgroundColor: 'rgba(255, 255, 255, 0.2)' }}
                         >
-                            sayfayı yenileyin
-                        </button>
-                    </p>
+                            <Mail className="w-8 h-8 text-white" />
+                        </div>
+                        <CardTitle className="text-2xl font-bold">E-posta Doğrulama</CardTitle>
+                        <p className="text-blue-100 text-sm mt-2">
+                            {user?.email} adresine doğrulama bağlantısı gönderildi
+                        </p>
+                    </CardHeader>
 
-                    <p className="text-center text-sm text-gray-400">
-                        Kalan süre: <strong>{timer > 0 ? `${timer} sn` : "süre doldu"}</strong>
-                    </p>
-                </CardContent>
-            </Card>
+                    <CardContent className="p-8 space-y-6">
+                        {/* Durum Mesajları */}
+                        {info && (
+                            <div
+                                className="border-l-4 p-4 rounded-r-lg"
+                                style={{
+                                    backgroundColor: '#f0fdf4',
+                                    borderColor: '#22c55e'
+                                }}
+                            >
+                                <div className="flex items-center">
+                                    <CheckCircle className="w-5 h-5 mr-3" style={{ color: '#22c55e' }} />
+                                    <p className="text-sm font-medium" style={{ color: '#15803d' }}>{info}</p>
+                                </div>
+                            </div>
+                        )}
+
+                        {error && (
+                            <div
+                                className="border-l-4 p-4 rounded-r-lg"
+                                style={{
+                                    backgroundColor: '#fef2f2',
+                                    borderColor: '#ef4444'
+                                }}
+                            >
+                                <p className="text-sm font-medium" style={{ color: '#dc2626' }}>{error}</p>
+                            </div>
+                        )}
+
+                        {/* Durum İçeriği */}
+                        {status === "counting" && (
+                            <div className="text-center space-y-4">
+                                <div
+                                    className="rounded-xl p-6"
+                                    style={{
+                                        background: `linear-gradient(135deg, rgba(37, 99, 235, 0.1) 0%, rgba(37, 99, 235, 0.05) 100%)`,
+                                        border: `1px solid rgba(37, 99, 235, 0.2)`
+                                    }}
+                                >
+                                    <div className="flex items-center justify-center mb-3">
+                                        <Clock className="w-6 h-6 mr-2" style={{ color: '#2563EB' }} />
+                                        <span className="font-semibold" style={{ color: '#1E293B' }}>
+                                            E-posta kontrol ediliyor...
+                                        </span>
+                                    </div>
+                                    <p className="text-sm" style={{ color: '#2563EB' }}>
+                                        E-posta kutunuzu kontrol edin ve doğrulama bağlantısına tıklayın
+                                    </p>
+                                </div>
+
+                                <Button
+                                    disabled
+                                    variant="outline"
+                                    className="w-full opacity-50 cursor-not-allowed"
+                                    style={{
+                                        borderColor: '#F3F4F6',
+                                        color: '#1E293B'
+                                    }}
+                                >
+                                    <RefreshCw className="w-4 h-4 mr-2" />
+                                    Tekrar gönder ({formatTime(timeLeft)})
+                                </Button>
+                            </div>
+                        )}
+
+                        {status === "expired" && (
+                            <div className="text-center space-y-4">
+                                <div
+                                    className="rounded-xl p-6 border"
+                                    style={{
+                                        background: `linear-gradient(135deg, rgba(249, 115, 22, 0.1) 0%, rgba(250, 204, 21, 0.1) 100%)`,
+                                        borderColor: 'rgba(249, 115, 22, 0.3)'
+                                    }}
+                                >
+                                    <div className="flex items-center justify-center mb-3">
+                                        <Clock className="w-6 h-6 mr-2" style={{ color: '#F97316' }} />
+                                        <span className="font-semibold" style={{ color: '#1E293B' }}>
+                                            Süre Doldu
+                                        </span>
+                                    </div>
+                                    <p className="text-sm" style={{ color: '#F97316' }}>
+                                        Yeni bir doğrulama e-postası gönderebilirsiniz
+                                    </p>
+                                </div>
+
+                                <Button
+                                    onClick={handleResendEmail}
+                                    className="w-full text-white font-semibold py-3 rounded-lg shadow-lg transform transition hover:scale-105"
+                                    style={{
+                                        background: `linear-gradient(135deg, #F97316 0%, #ea580c 100%)`
+                                    }}
+                                >
+                                    <RefreshCw className="w-4 h-4 mr-2" />
+                                    E-postayı Tekrar Gönder
+                                </Button>
+                            </div>
+                        )}
+
+                        {status === "verified" && (
+                            <div className="text-center space-y-4">
+                                <div
+                                    className="rounded-xl p-6 border"
+                                    style={{
+                                        background: `linear-gradient(135deg, rgba(34, 197, 94, 0.1) 0%, rgba(250, 204, 21, 0.1) 100%)`,
+                                        borderColor: 'rgba(34, 197, 94, 0.3)'
+                                    }}
+                                >
+                                    <div className="flex items-center justify-center mb-3">
+                                        <CheckCircle className="w-8 h-8 mr-2" style={{ color: '#22c55e' }} />
+                                        <span className="font-bold text-lg" style={{ color: '#1E293B' }}>
+                                            Doğrulama Başarılı!
+                                        </span>
+                                    </div>
+                                    <p className="text-sm" style={{ color: '#15803d' }}>
+                                        Hesabınız aktifleştirildi. Profil sayfasına yönlendiriliyorsunuz...
+                                    </p>
+                                </div>
+
+                                <div className="flex justify-center">
+                                    <div
+                                        className="animate-spin rounded-full h-8 w-8 border-b-2"
+                                        style={{ borderColor: '#FACC15' }}
+                                    ></div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Alt Bilgi */}
+                        <div
+                            className="rounded-lg p-4 text-center"
+                            style={{ backgroundColor: '#F3F4F6' }}
+                        >
+                            <p className="text-xs leading-relaxed" style={{ color: '#1E293B' }}>
+                                E-posta gelmedi mi? Spam klasörünüzü kontrol edin veya
+                                <br />
+                                birkaç dakika bekleyip tekrar deneyin.
+                            </p>
+                        </div>
+                    </CardContent>
+                </Card>
+
+            </div>
         </div>
     );
 }

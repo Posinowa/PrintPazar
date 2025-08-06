@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
 import { Eye, EyeOff } from "lucide-react";
+import { auth, db } from "@/lib/firebase";
+import { getDoc, doc } from "firebase/firestore";
 
 export default function Login() {
     const [email, setEmail] = useState("");
@@ -16,20 +18,8 @@ export default function Login() {
     const [loadingForm, setLoadingForm] = useState(false);
     const [error, setError] = useState("");
 
-    const { login, user, loading } = useAuth();
+    const { login, loading } = useAuth();
     const router = useRouter();
-
-    useEffect(() => {
-        if (!loading && user) {
-            if (user.role === "buyer") {
-                router.replace("/profile/buyer");
-            } else if (user.role === "seller") {
-                router.replace("/profile/seller");
-            } else {
-                router.replace("/keşfet");
-            }
-        }
-    }, [user, loading]);
 
     if (loading) return null;
 
@@ -40,17 +30,50 @@ export default function Login() {
 
         try {
             await login(email, password);
+
+            // 🔁 Kullanıcının rolünü al ve yönlendir
+            const firebaseUser = auth.currentUser;
+            const userDoc = await getDoc(doc(db, "users", firebaseUser!.uid));
+            const role = userDoc.data()?.role;
+
+            if (role === "buyer") {
+                router.replace("/profile/buyer");
+            } else if (role === "seller") {
+                router.replace("/profile/seller");
+            } else {
+                router.replace("/keşfet");
+            }
         } catch (error: any) {
             if (error.code === "EMAIL_NOT_VERIFIED") {
                 router.push("/verify_email");
                 return;
             }
+
             if (error.code === "auth/too-many-requests") {
                 setError("Çok fazla deneme yapıldı. Lütfen 10-15 dakika sonra tekrar deneyin.");
                 return;
             }
-            setError("Giriş yapılırken bir hata oluştu. Lütfen bilgilerinizi kontrol edin.");
-        } finally {
+
+            if (error.code === "auth/user-not-found") {
+                setError("Bu e-posta ile kayıtlı bir kullanıcı bulunamadı.");
+                return;
+            }
+
+            if (error.code === "auth/wrong-password") {
+                setError("Girilen şifre hatalı.");
+                return;
+            }
+
+            if (error.code === "auth/invalid-email") {
+                setError("Geçersiz e-posta adresi.");
+                return;
+            }
+
+            // Bilinmeyen hata
+            console.error("Beklenmeyen hata:", error);
+            setError("Bilinmeyen bir hata oluştu. Lütfen tekrar deneyin.");
+        }
+        finally {
             setLoadingForm(false);
         }
     };

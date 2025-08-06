@@ -1,13 +1,13 @@
 "use client";
-
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useAuth } from "@/hooks/useAuth";
-import { Eye, EyeOff, User, ShoppingBag } from "lucide-react";
+import { Eye, EyeOff, User, ShoppingBag } from 'lucide-react';
+import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
+import { auth } from "@/lib/firebase";
 
 export default function Register() {
     const [formData, setFormData] = useState({
@@ -17,19 +17,10 @@ export default function Register() {
         displayName: "",
         role: "" as "buyer" | "seller" | "",
     });
-
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
-
-    const { register, user, loading: authLoading } = useAuth();
     const router = useRouter();
-
-    useEffect(() => {
-        if (!authLoading && user) {
-            router.replace("/verify_email");
-        }
-    }, [user, authLoading, router]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -49,17 +40,30 @@ export default function Register() {
         }
 
         try {
-            await register(
+            // Kullanıcı hesabını oluştur
+            const userCredential = await createUserWithEmailAndPassword(
+                auth,
                 formData.email,
-                formData.password,
-                formData.displayName,
-                formData.role
+                formData.password
             );
+
+            // Kullanıcı profilini güncelle
+            await updateProfile(userCredential.user, {
+                displayName: formData.displayName,
+            });
+
+            // Verify email sayfasına yönlendir
+            // Email gönderimi verify_email sayfasında yapılacak
             router.replace("/verify_email");
+
         } catch (error: any) {
             console.error("🔥 Kayıt hatası:", error);
             if (error.code === "auth/email-already-in-use") {
                 setError("Bu e-posta zaten kayıtlı. Giriş yapmayı deneyin.");
+            } else if (error.code === "auth/weak-password") {
+                setError("Şifre çok zayıf. En az 6 karakter olmalı.");
+            } else if (error.code === "auth/invalid-email") {
+                setError("Geçersiz e-posta adresi.");
             } else if (error.code === "auth/too-many-requests") {
                 setError("Çok fazla deneme yapıldı. Lütfen sonra tekrar deneyin.");
             } else {
@@ -73,8 +77,6 @@ export default function Register() {
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
-
-    if (authLoading) return null;
 
     return (
         <div className="min-h-[80vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
@@ -141,7 +143,11 @@ export default function Register() {
                                     className="absolute right-3 top-1/2 transform -translate-y-1/2"
                                     onClick={() => setShowPassword(!showPassword)}
                                 >
-                                    {showPassword ? <EyeOff className="w-4 h-4 text-gray-400" /> : <Eye className="w-4 h-4 text-gray-400" />}
+                                    {showPassword ? (
+                                        <EyeOff className="w-4 h-4 text-gray-400" />
+                                    ) : (
+                                        <Eye className="w-4 h-4 text-gray-400" />
+                                    )}
                                 </button>
                             </div>
                         </div>
@@ -162,13 +168,15 @@ export default function Register() {
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-3">Hesap Tipi</label>
+                            <label className="block text-sm font-medium text-gray-700 mb-3">
+                                Hesap Tipi
+                            </label>
                             <div className="grid grid-cols-2 gap-3">
                                 <button
                                     type="button"
                                     className={`p-4 border-2 rounded-lg text-center transition-all ${formData.role === "buyer"
-                                        ? "border-orange-500 bg-orange-50 text-orange-700"
-                                        : "border-gray-200 hover:border-gray-300"
+                                            ? "border-orange-500 bg-orange-50 text-orange-700"
+                                            : "border-gray-200 hover:border-gray-300"
                                         }`}
                                     onClick={() => setFormData({ ...formData, role: "buyer" })}
                                 >
@@ -176,12 +184,11 @@ export default function Register() {
                                     <div className="font-medium">Alıcı</div>
                                     <div className="text-xs text-gray-500">Ürün satın almak için</div>
                                 </button>
-
                                 <button
                                     type="button"
                                     className={`p-4 border-2 rounded-lg text-center transition-all ${formData.role === "seller"
-                                        ? "border-orange-500 bg-orange-50 text-orange-700"
-                                        : "border-gray-200 hover:border-gray-300"
+                                            ? "border-orange-500 bg-orange-50 text-orange-700"
+                                            : "border-gray-200 hover:border-gray-300"
                                         }`}
                                     onClick={() => setFormData({ ...formData, role: "seller" })}
                                 >
@@ -192,7 +199,12 @@ export default function Register() {
                             </div>
                         </div>
 
-                        <Button type="submit" variant="orange" className="w-full" disabled={loading}>
+                        <Button
+                            type="submit"
+                            variant="orange"
+                            className="w-full"
+                            disabled={loading}
+                        >
                             {loading ? "Kayıt oluşturuluyor..." : "Kayıt Ol"}
                         </Button>
                     </form>
@@ -200,7 +212,10 @@ export default function Register() {
                     <div className="mt-6 text-center">
                         <p className="text-gray-600">
                             Zaten hesabınız var mı?{" "}
-                            <Link href="/auth/Login" className="text-orange-600 hover:text-orange-700 font-medium">
+                            <Link
+                                href="/auth/Login"
+                                className="text-orange-600 hover:text-orange-700 font-medium"
+                            >
                                 Giriş yapın
                             </Link>
                         </p>
