@@ -1,3 +1,5 @@
+// src/context/AuthModalContext.tsx
+
 import { createContext, useContext, useState, ReactNode } from "react"
 
 type AuthModalContextType = {
@@ -6,10 +8,8 @@ type AuthModalContextType = {
     closeModal: () => void
 }
 
-// Context oluşturuluyor
 const AuthModalContext = createContext<AuthModalContextType | undefined>(undefined)
 
-// Provider bileşeni
 export const AuthModalProvider = ({ children }: { children: ReactNode }) => {
     const [isOpen, setIsOpen] = useState(false)
 
@@ -23,7 +23,6 @@ export const AuthModalProvider = ({ children }: { children: ReactNode }) => {
     )
 }
 
-// Kullanım hook'u
 export const useAuthModal = () => {
     const context = useContext(AuthModalContext)
     if (!context) {
