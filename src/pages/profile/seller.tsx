@@ -20,7 +20,7 @@ import {
   where,
   Timestamp,
 } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db } from "@/lib/firebase/firebase";
 
 type SellerStats = { activeProducts: number; pendingOrders: number; monthlyRevenue: number };
 

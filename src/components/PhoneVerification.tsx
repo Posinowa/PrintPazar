@@ -1,6 +1,6 @@
 // src/components/PhoneVerification.tsx
 import { useState } from 'react'
-import { auth, db } from '@/lib/firebase'
+import { auth, db } from '@/lib/firebase/firebase'
 // en üstte şu importları EKLE
 import {
     PhoneAuthProvider,

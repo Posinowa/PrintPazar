@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { db } from "@/lib/firebase";
+import { db } from "@/lib/firebase/firebase";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import ProductCard from "@/components/keşfet/ProductCard";
 import type { Product } from "@/types/product"; // <- senin dosyan; yolu sende farklıysa düzelt

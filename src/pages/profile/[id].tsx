@@ -2,7 +2,7 @@
 import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import { doc, getDoc, collection, getDocs } from 'firebase/firestore'
-import { db } from '@/lib/firebase'
+import { db } from '@/lib/firebase/firebase'
 
 export default function PublicProfilePage() {
   const { id } = useRouter().query

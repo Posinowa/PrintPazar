@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { collection, deleteDoc, doc, getDocs, query, where } from "firebase/firestore";
 import { getAuth } from "firebase/auth";
-import { db } from "@/lib/firebase";
+import { db } from "@/lib/firebase/firebase";
 
 export interface ProductItem {
     id: string;

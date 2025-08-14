@@ -5,7 +5,7 @@ import { useState } from "react";
 import uploadToTebi from "@/lib/uploadToTebi"; // ✅ default import
 // UI lib'lerin (shadcn ui vs.) varsa onlar aynı kalsın
 // import { Button, Input, ... } from "@/components/ui/..."
-import { db, auth } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase/firebase";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 
 export default function CreateProductPanel() {

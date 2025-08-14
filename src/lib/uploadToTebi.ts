@@ -2,7 +2,7 @@
 // DİKKAT: Burada hiçbir yerden "File" import ETME (özellikle formidable'dan).
 // Tarayıcıdaki global File tipini kullanıyoruz.
 
-import { auth } from "@/lib/firebase";
+import { auth } from "@/lib/firebase/firebase";
 
 export type UploadResult = { key: string; url?: string };
 
