@@ -1,212 +1,217 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/router";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useAuth } from "@/hooks/useAuth";
-import { Eye, EyeOff, User, ShoppingBag } from "lucide-react";
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/router';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useAuth } from '@/hooks/useAuth'; // mevcut yolunu korudum
+import { Eye, EyeOff, User, ShoppingBag } from 'lucide-react';
+import { UserRole } from '@/types/models';
 
 export default function Register() {
-    const [formData, setFormData] = useState({
-        email: "",
-        password: "",
-        confirmPassword: "",
-        displayName: "",
-        role: "" as "buyer" | "seller" | "",
-    });
+  const [formData, setFormData] = useState({
+    email: '',
+    password: '',
+    confirmPassword: '',
+    displayName: '',
+    role: '' as UserRole | '',
+  });
 
-    const [showPassword, setShowPassword] = useState(false);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false); // submit guard
+  const [error, setError] = useState('');
 
-    const { register, user, loading: authLoading } = useAuth();
-    const router = useRouter();
+  const { register, user, loading: authLoading } = useAuth();
+  const router = useRouter();
 
-    useEffect(() => {
-        if (!authLoading && user) {
-            router.replace("/verify_email");
-        }
-    }, [user, authLoading, router]);
+  useEffect(() => {
+    if (!authLoading && user) {
+      router.push('/verify_email');
+    }
+  }, [user, authLoading, router]);
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setLoading(true);
-        setError("");
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loading) return; // çift tetiklemeyi engelle
+    setError('');
+    setLoading(true);
 
-        if (formData.password !== formData.confirmPassword) {
-            setError("Şifreler eşleşmiyor");
-            setLoading(false);
-            return;
-        }
+    if (formData.password !== formData.confirmPassword) {
+      setError('Şifreler eşleşmiyor.');
+      setLoading(false);
+      return;
+    }
+    if (!formData.role) {
+      setError('Lütfen bir rol seçin.');
+      setLoading(false);
+      return;
+    }
 
-        if (!formData.role) {
-            setError("Lütfen hesap tipi seçin (Alıcı veya Satıcı)");
-            setLoading(false);
-            return;
-        }
+    try {
+      const result = await register(
+        formData.email,
+        formData.password,
+        formData.displayName,
+        formData.role as UserRole
+      );
 
-        try {
-            await register(
-                formData.email,
-                formData.password,
-                formData.displayName,
-                formData.role
-            );
-            router.replace("/verify_email");
-        } catch (error: any) {
-            console.error("🔥 Kayıt hatası:", error);
-            if (error.code === "auth/email-already-in-use") {
-                setError("Bu e-posta zaten kayıtlı. Giriş yapmayı deneyin.");
-            } else if (error.code === "auth/too-many-requests") {
-                setError("Çok fazla deneme yapıldı. Lütfen sonra tekrar deneyin.");
-            } else {
-                setError("Kayıt olurken bir hata oluştu. Lütfen tekrar deneyin.");
-            }
-        } finally {
-            setLoading(false);
-        }
-    };
+      if (result?.emailSent) {
+        router.push('/verify_email');
+      } else if (result?.emailError) {
+        // Hesap oluştu ama e-posta gönderilemedi → kullanıcıya bilgi
+        setError(result.emailError);
+        router.push('/verify_email'); // yine de verify sayfasına götürebilirsin (tekrar gönder butonu var)
+      } else {
+        router.push('/verify_email');
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Kayıt sırasında bir hata oluştu.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        setFormData({ ...formData, [e.target.name]: e.target.value });
-    };
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
 
-    if (authLoading) return null;
+  if (authLoading) return null;
 
-    return (
-        <div className="min-h-[80vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-            <Card className="w-full max-w-md">
-                <CardHeader className="text-center">
-                    <CardTitle className="text-2xl font-bold">Kayıt Ol</CardTitle>
-                    <p className="text-gray-600">PrintPazar'a katılın</p>
-                </CardHeader>
-                <CardContent>
-                    <form onSubmit={handleSubmit} className="space-y-4">
-                        {error && (
-                            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
-                                {error}
-                            </div>
-                        )}
+  return (
+    <div className="min-h-[80vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+      <Card className="w-full max-w-md">
+        <CardHeader className="text-center">
+          <CardTitle className="text-2xl font-bold">Kayıt Ol</CardTitle>
+          <p className="text-gray-600">PrintPazar'a katılın</p>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {error && (
+              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
+                {error}
+              </div>
+            )}
 
-                        <div>
-                            <label htmlFor="displayName" className="block text-sm font-medium text-gray-700 mb-1">
-                                Ad Soyad
-                            </label>
-                            <Input
-                                id="displayName"
-                                name="displayName"
-                                type="text"
-                                value={formData.displayName}
-                                onChange={handleInputChange}
-                                placeholder="Adınız ve soyadınız"
-                                required
-                            />
-                        </div>
+            <div>
+              <label htmlFor="displayName" className="block text-sm font-medium text-gray-700 mb-1">
+                Ad Soyad
+              </label>
+              <Input
+                id="displayName"
+                name="displayName"
+                type="text"
+                value={formData.displayName}
+                onChange={handleInputChange}
+                placeholder="Adınız ve soyadınız"
+                required
+              />
+            </div>
 
-                        <div>
-                            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
-                                E-posta
-                            </label>
-                            <Input
-                                id="email"
-                                name="email"
-                                type="email"
-                                value={formData.email}
-                                onChange={handleInputChange}
-                                placeholder="ornek@email.com"
-                                required
-                            />
-                        </div>
+            <div>
+              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+                E-posta
+              </label>
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                value={formData.email}
+                onChange={handleInputChange}
+                placeholder="ornek@email.com"
+                required
+              />
+            </div>
 
-                        <div>
-                            <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
-                                Şifre
-                            </label>
-                            <div className="relative">
-                                <Input
-                                    id="password"
-                                    name="password"
-                                    type={showPassword ? "text" : "password"}
-                                    value={formData.password}
-                                    onChange={handleInputChange}
-                                    placeholder="En az 6 karakter"
-                                    required
-                                    minLength={6}
-                                />
-                                <button
-                                    type="button"
-                                    className="absolute right-3 top-1/2 transform -translate-y-1/2"
-                                    onClick={() => setShowPassword(!showPassword)}
-                                >
-                                    {showPassword ? <EyeOff className="w-4 h-4 text-gray-400" /> : <Eye className="w-4 h-4 text-gray-400" />}
-                                </button>
-                            </div>
-                        </div>
+            <div>
+              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
+                Şifre
+              </label>
+              <div className="relative">
+                <Input
+                  id="password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={formData.password}
+                  onChange={handleInputChange}
+                  placeholder="En az 6 karakter"
+                  required
+                  minLength={6}
+                />
+                <button
+                  type="button"
+                  className="absolute right-3 top-1/2 -translate-y-1/2"
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4 text-gray-400" /> : <Eye className="w-4 h-4 text-gray-400" />}
+                </button>
+              </div>
+            </div>
 
-                        <div>
-                            <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-1">
-                                Şifre Tekrar
-                            </label>
-                            <Input
-                                id="confirmPassword"
-                                name="confirmPassword"
-                                type="password"
-                                value={formData.confirmPassword}
-                                onChange={handleInputChange}
-                                placeholder="Şifrenizi tekrar girin"
-                                required
-                            />
-                        </div>
+            <div>
+              <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-1">
+                Şifre Tekrar
+              </label>
+              <Input
+                id="confirmPassword"
+                name="confirmPassword"
+                type="password"
+                value={formData.confirmPassword}
+                onChange={handleInputChange}
+                placeholder="Şifrenizi tekrar girin"
+                required
+              />
+            </div>
 
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-3">Hesap Tipi</label>
-                            <div className="grid grid-cols-2 gap-3">
-                                <button
-                                    type="button"
-                                    className={`p-4 border-2 rounded-lg text-center transition-all ${formData.role === "buyer"
-                                        ? "border-orange-500 bg-orange-50 text-orange-700"
-                                        : "border-gray-200 hover:border-gray-300"
-                                        }`}
-                                    onClick={() => setFormData({ ...formData, role: "buyer" })}
-                                >
-                                    <User className="w-8 h-8 mx-auto mb-2" />
-                                    <div className="font-medium">Alıcı</div>
-                                    <div className="text-xs text-gray-500">Ürün satın almak için</div>
-                                </button>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-3">Hesap Tipi</label>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  className={`p-4 border-2 rounded-lg text-center transition-all ${
+                    formData.role === 'buyer'
+                      ? 'border-orange-500 bg-orange-50 text-orange-700'
+                      : 'border-gray-200 hover:border-gray-300'
+                  }`}
+                  onClick={() => setFormData({ ...formData, role: 'buyer' })}
+                >
+                  <User className="w-8 h-8 mx-auto mb-2" />
+                  <div className="font-medium">Alıcı</div>
+                  <div className="text-xs text-gray-500">Ürün satın almak için</div>
+                </button>
 
-                                <button
-                                    type="button"
-                                    className={`p-4 border-2 rounded-lg text-center transition-all ${formData.role === "seller"
-                                        ? "border-orange-500 bg-orange-50 text-orange-700"
-                                        : "border-gray-200 hover:border-gray-300"
-                                        }`}
-                                    onClick={() => setFormData({ ...formData, role: "seller" })}
-                                >
-                                    <ShoppingBag className="w-8 h-8 mx-auto mb-2" />
-                                    <div className="font-medium">Satıcı</div>
-                                    <div className="text-xs text-gray-500">Ürün satmak için</div>
-                                </button>
-                            </div>
-                        </div>
+                <button
+                  type="button"
+                  className={`p-4 border-2 rounded-lg text-center transition-all ${
+                    formData.role === 'seller'
+                      ? 'border-orange-500 bg-orange-50 text-orange-700'
+                      : 'border-gray-200 hover:border-gray-300'
+                  }`}
+                  onClick={() => setFormData({ ...formData, role: 'seller' })}
+                >
+                  <ShoppingBag className="w-8 h-8 mx-auto mb-2" />
+                  <div className="font-medium">Satıcı</div>
+                  <div className="text-xs text-gray-500">Ürün satmak için</div>
+                </button>
+              </div>
+            </div>
 
-                        <Button type="submit" variant="orange" className="w-full" disabled={loading}>
-                            {loading ? "Kayıt oluşturuluyor..." : "Kayıt Ol"}
-                        </Button>
-                    </form>
+            <Button type="submit" variant="orange" className="w-full" disabled={loading}>
+              {loading ? 'Kayıt oluşturuluyor…' : 'Kayıt Ol'}
+            </Button>
+          </form>
 
-                    <div className="mt-6 text-center">
-                        <p className="text-gray-600">
-                            Zaten hesabınız var mı?{" "}
-                            <Link href="/auth/Login" className="text-orange-600 hover:text-orange-700 font-medium">
-                                Giriş yapın
-                            </Link>
-                        </p>
-                    </div>
-                </CardContent>
-            </Card>
-        </div>
-    );
+          <div className="mt-6 text-center">
+            <p className="text-gray-600">
+              Zaten hesabınız var mı?{' '}
+              <Link href="/auth/Login" className="text-orange-600 hover:text-orange-700 font-medium">
+                Giriş yapın
+              </Link>
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
 }
