@@ -1,19 +1,29 @@
-// src/lib/paths.ts
-export const usersDoc = (uid: string) => `users/${uid}`;
+/** ---- USERS (root) ---- */
+export const usersCol = () => `users`;
+export const userDoc = (uid: string) => `users/${uid}`;
 export const profileDoc = (uid: string) => `users/${uid}/profile/profile`;
 
-export const portfolioCol = (uid: string) => `users/${uid}/portfolio`;
-export const portfolioDoc = (uid: string, itemId: string) => `users/${uid}/portfolio/${itemId}`;
+/** ---- PRODUCTS (root) ---- */
+export const productsCol = () => `products`;
+export const productDoc = (productId: string) => `products/${productId}`;
 
-export const devicesCol = (uid: string) => `users/${uid}/devices`;
-export const deviceDoc = (uid: string, deviceId: string) => `users/${uid}/devices/${deviceId}`;
-export const devicePrivateDoc = (uid: string, deviceId: string) => `users/${uid}/devices/${deviceId}/private/info`;
+/** ---- DEVICES (root) ---- */
+export const devicesCol = () => `devices`;
+export const deviceDoc = (deviceId: string) => `devices/${deviceId}`;
+export const devicePrivateDoc = (deviceId: string) => `devices/${deviceId}/private/info`;
 
-export const favoritesCol = (uid: string) => `users/${uid}/favorites`;
-export const favoriteDoc = (uid: string, deviceId: string) => `users/${uid}/favorites/${deviceId}`;
+/** ---- PORTFOLIOS (root) ---- */
+export const portfoliosCol = () => `portfolios`;
+export const portfolioDoc = (itemId: string) => `portfolios/${itemId}`;
 
-export const ordersCol = (buyerUID: string) => `users/${buyerUID}/orders`;
-export const orderDoc = (buyerUID: string, orderId: string) => `users/${buyerUID}/orders/${orderId}`;
+/** ---- FAVORITES (root) ---- */
+export const favoritesCol = () => `favorites`;
+export const favoriteDoc = (favId: string) => `favorites/${favId}`;
 
-export const salesCol = (sellerUID: string) => `users/${sellerUID}/sales`;
-export const saleDoc = (sellerUID: string, orderId: string) => `users/${sellerUID}/sales/${orderId}`;
+/** ---- ORDERS (root) ---- */
+export const ordersCol = () => `orders`;
+export const orderDoc = (orderId: string) => `orders/${orderId}`;
+
+/** ---- SALES (root) ---- */
+export const salesCol = () => `sales`;
+export const saleDoc = (saleId: string) => `sales/${saleId}`;

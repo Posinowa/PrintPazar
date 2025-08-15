@@ -1,99 +1,174 @@
-// src/types/models.ts
-import type { Timestamp } from "firebase/firestore";
+import type { Timestamp, FieldValue } from "firebase/firestore";
+import type { User as FirebaseUser } from "firebase/auth";
 
-/** ---- Ortak türler ---- */
+/** ── Ortak yardımcı türler ──────────────────────────────────────────────── */
+export type ServerTimestamp = Timestamp | FieldValue;
 export type Role = "buyer" | "seller";
+export type UserRole = Role;
+
 export type OrderStatus = "new" | "in_progress" | "done" | "canceled";
 export type DeviceStatus = "active" | "hidden";
 
-/** ---- User ---- */
+/** Kayıtlara doc.id eklemek için */
+export type WithId<T> = T & { id: string };
+export type PartialExcept<T, K extends keyof T> = Partial<T> & Pick<T, K>;
+
+/** ── User (ROOT: /users/{uid}) ─────────────────────────────────────────── */
 export interface UserCore {
   displayName: string;
   email: string;
   role: Role;
   photoURL?: string;
-  createdAt: Timestamp;
+  createdAt: ServerTimestamp;
 }
-
 export interface UserProfile {
   role: Role;
-  displayName?: string;   // public göstermek istersen
+  displayName?: string;
   phone?: string;
   phoneVerified: boolean;
   city?: string;
   bio?: string;
   about?: string;
   workingHours?: string;
-  portfolioCount?: number; // CF ile artan sayaç
+  portfolioCount?: number;
 }
+export type UserCoreDoc = WithId<UserCore>;
+export type UserProfileDoc = WithId<UserProfile>;
 
-/** ---- Portfolio ---- */
+/** ── Portfolio (ROOT: /portfolios/{itemId}) ────────────────────────────── */
 export interface PortfolioItem {
+  ownerUID: string;
   title?: string;
-  imageUrl: string;        // Tebi public URL
-  imageKey: string;        // users/{uid}/portfolio/{itemId}.jpg
-  createdAt: Timestamp;
+  imageUrl: string;
+  imageKey: string;
+  createdAt: ServerTimestamp;
   tags?: string[];
 }
+export type PortfolioItemDoc = WithId<PortfolioItem>;
 
-/** ---- Device (eski "product") ---- */
+/** ── Product (ROOT: /products/{productId}) ─────────────────────────────── */
+export type ProductStatus = "pending" | "published" | "rejected";
+
+export interface Product {
+  title: string;
+  description?: string;
+  price: number;
+  category: string;
+  images: string[]; // Tebi public URLs
+  storage?: { provider: "tebi"; bucket?: string; key: string }[];
+  sellerUID: string;
+  sellerName?: string;
+  status: ProductStatus;
+  createdAt: ServerTimestamp;
+  updatedAt: ServerTimestamp;
+  approvedAt?: ServerTimestamp;
+  approvedBy?: string;
+  rejectedAt?: ServerTimestamp;
+  rejectReason?: string;
+}
+export type ProductDoc = WithId<Product>;
+
+export type ProductCreate = Omit<Product, "createdAt" | "updatedAt"> & {
+  createdAt?: ServerTimestamp;
+  updatedAt?: ServerTimestamp;
+};
+export type ProductUpdate = Partial<Product> & { updatedAt: ServerTimestamp };
+
+export type ProductListItem = Omit<ProductDoc, "createdAt" | "updatedAt"> & {
+  createdAt?: Date | Timestamp;
+  updatedAt?: Date | Timestamp;
+};
+
+/** ── Device (ROOT: /devices/{deviceId}) ────────────────────────────────── */
 export interface DeviceSpecs {
   brand?: string;
   model?: string;
   serial?: string;
 }
-
 export interface Device {
   title: string;
   shortDesc: string;
-  coverUrl: string;        // Tebi URL
-  coverKey: string;        // users/{uid}/devices/{deviceId}/cover.jpg
+  coverUrl: string;
+  coverKey: string;
   city: string;
   district?: string;
   category: string;
   tags: string[];
   specs: DeviceSpecs;
-  ownerUID: string;        // = uid
+  ownerUID: string;
   status: DeviceStatus;
-  createdAt: Timestamp;
-  updatedAt: Timestamp;
+  createdAt: ServerTimestamp;
+  updatedAt: ServerTimestamp;
   views: number;
 }
-
 export interface DevicePrivateInfo {
   price: number;
   sellerPhone: string;
   whatsappLink?: string;
   contactNote?: string;
 }
+export type DeviceDoc = WithId<Device>;
 
-/** ---- Favorites ---- */
+/** ── Favorites (ROOT: /favorites/{favId}) ──────────────────────────────── */
+export type FavoriteTargetType = "device" | "product" | "seller" | "portfolio";
 export interface Favorite {
-  createdAt: Timestamp;
+  userUID: string;
+  targetType: FavoriteTargetType;
+  targetId: string;
+  createdAt: ServerTimestamp;
 }
+export type FavoriteDoc = WithId<Favorite>;
 
-/** ---- Orders & Sales ---- */
+/** ── Orders & Sales (ROOT) ─────────────────────────────────────────────── */
 export interface Order {
-  buyerUID: string;   // = uid (buyer)
+  buyerUID: string;
   sellerUID: string;
-  deviceId: string;
+  productId?: string;
+  deviceId?: string;
   status: OrderStatus;
-  createdAt: Timestamp;
+  createdAt: ServerTimestamp;
   notes?: string;
 }
-
-// Seller tarafındaki mirror
+export type OrderDoc = WithId<Order>;
 export type Sale = Order;
+export type SaleDoc = WithId<Sale>;
 
-/** ---- Reports ---- */
+/** ── Reports (ROOT: /reports/{reportId}) ───────────────────────────────── */
 export interface Report {
-  type: "device" | "seller";
+  type: "device" | "seller" | "product" | "portfolio";
   targetId: string;
   reason: string;
-  createdAt: Timestamp;
+  reporterUID: string;
+  createdAt: ServerTimestamp;
 }
+export type ReportDoc = WithId<Report>;
 
-/** ---- Küçük yardımcı tipler ---- */
-export type WithId<T> = T & { id: string };              // doc.id eklemek için
-export type PartialExcept<T, K extends keyof T> =
-  Partial<T> & Pick<T, K>; // bazı alanlar zorunlu, diğerleri opsiyonel
+/* ─────────────────────────────────────────────────────────────────────────
+   APP TARAFI (useAuth)
+─────────────────────────────────────────────────────────────────────────── */
+export interface AppUser {
+  uid: string;
+  id: string;
+  email: string;
+  emailVerified: boolean;
+  phoneVerified: boolean;
+  displayName: string;
+  role: Role;
+  createdAt: Date;
+  profile: Partial<UserProfile>;
+  photoURL: string | null;
+}
+export type User = AppUser;
+
+export interface AuthContextType {
+  user: AppUser | null;
+  loading: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (
+    email: string,
+    password: string,
+    displayName: string,
+    role: Role
+  ) => Promise<{ user: FirebaseUser; emailSent: boolean; emailError?: string }>;
+  logout: () => Promise<void>;
+}
