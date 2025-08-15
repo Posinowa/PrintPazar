@@ -41,7 +41,7 @@ export default function Login() {
             } else if (role === "seller") {
                 router.replace("/profile/seller");
             } else {
-                router.replace("/keşfet");
+                router.replace("/kesfet");
             }
         } catch (error: any) {
             if (error.code === "EMAIL_NOT_VERIFIED") {

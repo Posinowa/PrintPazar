@@ -36,7 +36,7 @@ export default function Header() {
       </div>
 
       <nav className="flex items-center gap-6 text-slate-700 font-medium">
-        <Link href="/kesfet">keşfet</Link>
+        <Link href="/kesfet">Keşfet</Link>
 
         {!user ? (
           <Link

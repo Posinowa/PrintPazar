@@ -18,9 +18,15 @@ import {
   AuthError,
   AuthErrorCodes,
 } from 'firebase/auth';
-import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
+import {
+  doc,
+  setDoc,
+  getDoc,
+  serverTimestamp,
+  onSnapshot, // 👈 eklendi
+} from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase/firebase';
-import type { User, AuthContextType } from '@/types/user';
+import type { AppUser, AuthContextType } from '../lib/types';
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -40,7 +46,7 @@ function mapAuthError(e: AuthError) {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -50,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // emailVerified bilgisini tazele
           await firebaseUser.reload();
 
-          // Doğrulanmamış kullanıcıyı global state'e koymuyoruz (senin akışına uygun)
+          // Doğrulanmamış kullanıcıyı global state'e koymuyoruz
           if (!firebaseUser.emailVerified) {
             setUser(null);
             setLoading(false);

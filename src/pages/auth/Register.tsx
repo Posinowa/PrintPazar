@@ -1,3 +1,4 @@
+// src/pages/auth/Register.tsx
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -6,9 +7,10 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { useAuth } from '@/hooks/useAuth'; // mevcut yolunu korudum
+import { useAuth } from '@/hooks/useAuth';
 import { Eye, EyeOff, User, ShoppingBag } from 'lucide-react';
-import { UserRole } from '@/types/models';
+// 🔧 DÜZELTİLEN SATIR:
+import type { UserRole } from '@/lib/types'; // <-- @/types/models yerine @/lib/types
 
 export default function Register() {
   const [formData, setFormData] = useState({
@@ -20,7 +22,7 @@ export default function Register() {
   });
 
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false); // submit guard
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const { register, user, loading: authLoading } = useAuth();
@@ -34,7 +36,7 @@ export default function Register() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (loading) return; // çift tetiklemeyi engelle
+    if (loading) return;
     setError('');
     setLoading(true);
 
@@ -60,9 +62,8 @@ export default function Register() {
       if (result?.emailSent) {
         router.push('/verify_email');
       } else if (result?.emailError) {
-        // Hesap oluştu ama e-posta gönderilemedi → kullanıcıya bilgi
         setError(result.emailError);
-        router.push('/verify_email'); // yine de verify sayfasına götürebilirsin (tekrar gönder butonu var)
+        router.push('/verify_email');
       } else {
         router.push('/verify_email');
       }
@@ -174,7 +175,7 @@ export default function Register() {
                       ? 'border-orange-500 bg-orange-50 text-orange-700'
                       : 'border-gray-200 hover:border-gray-300'
                   }`}
-                  onClick={() => setFormData({ ...formData, role: 'buyer' })}
+                  onClick={() => setFormData({ ...formData, role: 'buyer' as UserRole })}
                 >
                   <User className="w-8 h-8 mx-auto mb-2" />
                   <div className="font-medium">Alıcı</div>
@@ -188,7 +189,7 @@ export default function Register() {
                       ? 'border-orange-500 bg-orange-50 text-orange-700'
                       : 'border-gray-200 hover:border-gray-300'
                   }`}
-                  onClick={() => setFormData({ ...formData, role: 'seller' })}
+                  onClick={() => setFormData({ ...formData, role: 'seller' as UserRole })}
                 >
                   <ShoppingBag className="w-8 h-8 mx-auto mb-2" />
                   <div className="font-medium">Satıcı</div>
@@ -197,7 +198,7 @@ export default function Register() {
               </div>
             </div>
 
-            <Button type="submit" variant="orange" className="w-full" disabled={loading}>
+            <Button type="submit" className="w-full" disabled={loading}>
               {loading ? 'Kayıt oluşturuluyor…' : 'Kayıt Ol'}
             </Button>
           </form>
