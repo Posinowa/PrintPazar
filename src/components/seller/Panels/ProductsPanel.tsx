@@ -1,112 +1,121 @@
+"use client";
+
 import { useEffect, useState } from "react";
-import Image from "next/image";
-import { collection, deleteDoc, doc, getDocs, query, where } from "firebase/firestore";
-import { getAuth } from "firebase/auth";
-import { db } from "@/lib/firebase/firebase";
+import { db, auth } from "@/lib/firebase/firebase";
+import { collection, onSnapshot, query, where, limit, Timestamp, type DocumentData } from "firebase/firestore";
+import { onAuthStateChanged } from "firebase/auth";
 
-export interface ProductItem {
-    id: string;
-    name: string;
-    price: number;
-    status: string;
-    imageUrl?: string;
-    media?: { url: string; key?: string; type?: string }[];
-}
+type Status = "pending" | "published" | "rejected";
 
-export default function ProductsPanel() {
-    const [items, setItems] = useState<ProductItem[]>([]);
-    const [loading, setLoading] = useState(true);
+type RawProduct = {
+  title: string;
+  price: number;
+  images?: string[];
+  category?: string;
+  status?: Status;       // eski kayıtlar "published" olarak gelebilir
+  rejectReason?: string;
+  createdAt?: Timestamp | Date;
+};
 
-    useEffect(() => {
-        (async () => {
-            const uid = getAuth().currentUser?.uid;
-            if (!uid) { setLoading(false); return; }
+type MyProduct = Omit<RawProduct, "status"> & { id: string; status: Status };
 
-            const q = query(collection(db, "products"), where("sellerId", "==", uid));
-            const snap = await getDocs(q);
-            const list = snap.docs.map((d) => {
-                const data = d.data() as any;
-                const imageUrl = data.imageUrl ?? data?.media?.[0]?.url ?? "";
-                return {
-                    id: d.id,
-                    name: data.name ?? "",
-                    price: Number(data.price ?? 0),
-                    status: data.status ?? "Taslak",
-                    imageUrl,
-                    media: data.media ?? [],
-                } as ProductItem;
-            });
-            setItems(list);
-            setLoading(false);
-        })();
-    }, []);
+export default function SellerProductsPanel() {
+  const [items, setItems] = useState<MyProduct[]>([]);
 
-    const handleDelete = async (id: string) => {
-        if (!confirm("Bu ürünü silmek istiyor musun?")) return;
-        await deleteDoc(doc(db, "products", id));
-        setItems((prev) => prev.filter((p) => p.id !== id));
-        // Tebi dosyasını da silmek istersen media[0].key ile API route'ta DeleteObject çağır.
+  useEffect(() => {
+    let unsubFS: (() => void) | null = null;
+
+    const unsubAuth = onAuthStateChanged(auth, (user) => {
+      setItems([]);
+      unsubFS?.();
+
+      if (!user) return;
+
+      // ROOT: products, sellerUID'e göre filtre
+      const ref = collection(db, "products");
+      const q = query(ref, where("sellerUID", "==", user.uid), limit(500));
+
+      unsubFS = onSnapshot(q, (snap) => {
+        const rows = snap.docs
+          .map((d) => {
+            const data = d.data() as DocumentData as RawProduct;
+            return {
+              id: d.id,
+              ...data,
+              status: (data.status ?? "pending") as Status,
+            };
+          })
+          .sort((a, b) => {
+            const ta =
+              a.createdAt instanceof Timestamp ? a.createdAt.toMillis() : a.createdAt instanceof Date ? a.createdAt.getTime() : 0;
+            const tb =
+              b.createdAt instanceof Timestamp ? b.createdAt.toMillis() : b.createdAt instanceof Date ? b.createdAt.getTime() : 0;
+            return tb - ta;
+          });
+
+        setItems(rows);
+      });
+    });
+
+    return () => {
+      unsubAuth();
+      unsubFS?.();
     };
+  }, []);
 
-    if (loading) return <div>Yükleniyor...</div>;
-
-    if (items.length === 0) {
-        return (
-            <div>
-                <h2 className="mb-4 text-xl font-semibold text-[#1E293B]">Ürünlerim</h2>
-                <div className="text-slate-500">Hiç ürün bulunamadı.</div>
-            </div>
-        );
-    }
-
+  const badge = (p: MyProduct) => {
+    const base = "inline-flex items-center px-2 py-0.5 rounded text-xs font-medium";
+    if (p.status === "published")
+      return <span className={`${base} bg-green-100 text-green-700`}>Yayında</span>;
+    if (p.status === "pending")
+      return <span className={`${base} bg-yellow-100 text-yellow-800`}>Onay bekliyor</span>;
     return (
-        <div>
-            <h2 className="mb-4 text-xl font-semibold text-[#1E293B]">Ürünlerim</h2>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {items.map((p) => (
-                    <div key={p.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="relative h-32 w-full overflow-hidden rounded-xl bg-slate-100">
-                            {p.imageUrl ? (
-                                <Image
-                                    src={p.imageUrl}
-                                    alt={p.name}
-                                    fill
-                                    className="object-cover"
-                                    sizes="(max-width:768px) 100vw, (max-width:1200px) 50vw, 33vw"
-                                />
-                            ) : (
-                                <div className="flex h-full items-center justify-center text-slate-400 text-sm">
-                                    Görsel yok
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="mt-3 flex items-start justify-between">
-                            <div>
-                                <div className="font-semibold">{p.name}</div>
-                                <div className="text-sm text-slate-500">{p.status}</div>
-                            </div>
-                            <div className="text-right font-bold">₺{Number(p.price).toLocaleString("tr-TR")}</div>
-                        </div>
-
-                        <div className="mt-3 flex gap-2">
-                            <button className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm hover:bg-slate-50">
-                                Düzenle
-                            </button>
-                            <button className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm hover:bg-slate-50">
-                                Görüntüle
-                            </button>
-                            <button
-                                onClick={() => handleDelete(p.id)}
-                                className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-sm text-[#EF4444] hover:bg-red-100"
-                            >
-                                Sil
-                            </button>
-                        </div>
-                    </div>
-                ))}
-            </div>
-        </div>
+      <span
+        className={`${base} bg-red-100 text-red-700`}
+        title={p.rejectReason ? `Gerekçe: ${p.rejectReason}` : undefined}
+      >
+        Reddedildi
+      </span>
     );
+  };
+
+  const hasPending = items.some((i) => i.status === "pending");
+
+  return (
+    <div className="space-y-3">
+      {hasPending && (
+        <div className="text-sm bg-yellow-50 border border-yellow-200 text-yellow-800 rounded p-2">
+          Onay bekleyen ürünlerin var. Onaylanınca Keşfet’e düşecek.
+        </div>
+      )}
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((p) => (
+          <div key={p.id} className="border rounded p-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="font-semibold line-clamp-1">{p.title}</div>
+              {badge(p)}
+            </div>
+
+            {p.images?.[0] && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={p.images[0]}
+                className="w-full h-40 object-cover rounded mt-2"
+                alt={p.title}
+                loading="lazy"
+              />
+            )}
+
+            <div className="mt-2 flex items-center justify-between">
+              <div className="font-bold">{p.price} ₺</div>
+              <div className="text-xs text-gray-500">{p.category}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {items.length === 0 && <div className="text-sm text-slate-500">Henüz ürün yok.</div>}
+    </div>
+  );
 }
