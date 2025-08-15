@@ -1,19 +1,26 @@
+// next.config.ts
 import type { NextConfig } from "next";
+
+const bucket = process.env.TEBI_BUCKET || "printpazar"; // .env.local'dan gelir
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   images: {
-    // Tebi.io'dan gelen görselleri next/image ile kullanabilmek için izin ver
     remotePatterns: [
+      // Path-style: https://s3.tebi.io/<bucket>/...
       {
         protocol: "https",
         hostname: "s3.tebi.io",
-        // İstersen sadece kendi bucket yolunu kısıtlayabilirsin:
-        // pathname: "/marketplace-media/**",
+        pathname: `/${bucket}/**`,
+      },
+      // Virtual-host style: https://<bucket>.s3.tebi.io/...
+      {
+        protocol: "https",
+        hostname: `${bucket}.s3.tebi.io`,
+        pathname: "/**",
       },
     ],
-    // domains alternatif kısa yol (remotePatterns yerine kullanılabilir):
-    // domains: ["s3.tebi.io"],
+    // domains alternatifi kullanmayın; remotePatterns zaten daha kontrollü.
   },
 };
 
