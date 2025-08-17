@@ -12,83 +12,89 @@ import {
   type DocumentData,
   Timestamp,
 } from "firebase/firestore";
-import type { ProductListItem, ProductStatus } from "@/lib/types";
-import ProductCard from "@/components/kesfet/ProductCard";
-
-const toMillis = (v?: Date | Timestamp) =>
-  v instanceof Timestamp ? v.toMillis() : v instanceof Date ? v.getTime() : 0;
+import type { Service } from "@/lib/types";
+import ServiceCard from "@/components/kesfet/ServiceCard";
 
 export default function ExplorePage() {
-  const [items, setItems] = useState<ProductListItem[]>([]);
+  const [services, setServices] = useState<(Service & { id: string })[]>([]);
   const [loading, setLoading] = useState(true);
-  const [err, setErr] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // ROOT: products — sadece published ürünler
+    // ROOT: services — sadece onaylanmış hizmetler
     const q = query(
-      collection(db, "products"),
-      where("status", "==", "published"),
-      limit(500)
+      collection(db, "services"),
+      where("approvalStatus", "==", "approved"),
+      limit(50) // Daha yönetilebilir bir limit
     );
 
-    const unsub = onSnapshot(
+    const unsubscribe = onSnapshot(
       q,
-      (snap: QuerySnapshot<DocumentData>) => {
-        const rows = snap.docs
-          .map((d): ProductListItem => {
-            const data = d.data() as any;
-
-            const createdAtRaw = data?.createdAt;
-            const createdAt =
-              createdAtRaw instanceof Timestamp
-                ? createdAtRaw
-                : createdAtRaw instanceof Date
-                ? createdAtRaw
-                : undefined;
-
-            // 🔒 status'i union tipe sabitle
-            const status: ProductStatus = (data?.status ?? "published") as ProductStatus;
-
-            return {
-              id: d.id,
-              title: String(data?.title ?? "İsimsiz ürün"),
-              description: data?.description,
-              price: Number(data?.price ?? 0),
-              category: String(data?.category ?? ""),
-              images: Array.isArray(data?.images) ? data.images : [],
-              sellerUID: String(data?.sellerUID ?? ""),
-              sellerName: data?.sellerName ? String(data.sellerName) : undefined,
-              status,                         // ✅ ProductStatus
-              createdAt,                      // ✅ Date | Timestamp | undefined
-              updatedAt: data?.updatedAt as Timestamp | Date | undefined,
-            };
-          })
-          .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
-
-        setItems(rows);
-        setLoading(false);
+      (snapshot: QuerySnapshot<DocumentData>) => {
+        try {
+          const servicesData = snapshot.docs.map((doc) => ({
+            id: doc.id,
+            ...doc.data() as Omit<Service, 'id'>,
+            // createdAt ve updatedAt alanlarını kontrol et
+            createdAt: doc.data().createdAt || Timestamp.now(),
+            updatedAt: doc.data().updatedAt || Timestamp.now(),
+          }));
+          
+          setServices(servicesData);
+          setLoading(false);
+        } catch (err) {
+          console.error("Hizmetler yüklenirken hata:", err);
+          setError("Hizmetler yüklenirken bir hata oluştu");
+          setLoading(false);
+        }
       },
-      (e) => {
-        console.error(e);
-        setErr(e.message || "Keşfet listesi alınamadı.");
+      (error) => {
+        console.error("Firestore dinleme hatası:", error);
+        setError("Hizmetler yüklenirken bir hata oluştu");
         setLoading(false);
       }
     );
 
-    return () => unsub();
+    return () => unsubscribe();
   }, []);
 
-  if (loading) return <div className="p-6">Yükleniyor…</div>;
-  if (err) return <div className="p-6 text-red-600">{err}</div>;
+  if (loading) {
+    return (
+      <div className="container mx-auto py-8 px-4">
+        <h1 className="text-3xl font-bold mb-6">Hizmetleri Keşfet</h1>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="animate-pulse bg-slate-100 rounded-2xl h-80"></div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="container mx-auto py-8 px-4">
+        <h1 className="text-3xl font-bold mb-6">Hizmetleri Keşfet</h1>
+        <div className="text-red-500 p-4 bg-red-50 rounded-lg">
+          {error}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-      {items.map((p) => (
-        <ProductCard key={p.id} product={p} />
-      ))}
-      {items.length === 0 && (
-        <div className="col-span-full text-center text-gray-500">
-          Yayında ürün bulunamadı.
+    <div className="container mx-auto py-8 px-4">
+      <h1 className="text-3xl font-bold mb-6">Hizmetleri Keşfet</h1>
+      
+      {services.length === 0 ? (
+        <div className="text-center py-12">
+          <p className="text-slate-500">Henüz hiç hizmet bulunmuyor.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {services.map((service) => (
+            <ServiceCard key={service.id} service={service} />
+          ))}
         </div>
       )}
     </div>

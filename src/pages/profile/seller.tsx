@@ -8,8 +8,8 @@ import { useAuth } from "@/hooks/useAuth";
 import SellerLayout from "@/components/seller/SellerLayout";
 import type { SellerTab } from "@/components/seller/Sidebar";
 import OverviewPanel from "@/components/seller/Panels/OverviewPanel";
-import ProductsPanel from "@/components/seller/Panels/ProductsPanel";
-import CreateProductPanel from "@/components/seller/Panels/CreateProductPanel";
+import ServicesPanel from "@/components/seller/Panels/ServicesPanel";
+import CreateServicePanel from "@/components/seller/Panels/CreateServicePanel";
 import SalesPanel from "@/components/seller/Panels/SalesPanel";
 import SettingsPanel from "@/components/seller/Panels/SettingsPanel";
 
@@ -21,17 +21,18 @@ import {
   getDocs,
   query,
   where,
+  limit,
   Timestamp,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/firebase";
 
 type SellerStats = {
-  activeProducts: number;
+  activeServices: number;
   pendingOrders: number;
   monthlyRevenue: number;
 };
 
-const ALLOWED_TABS: SellerTab[] = ["overview", "products", "create", "sales", "settings"];
+const ALLOWED_TABS: SellerTab[] = ["overview", "services", "create", "sales", "settings"];
 
 // Eğer siparişler top-level /orders koleksiyonundaysa true bırak.
 // users/{uid}/orders altındaysa false yap.
@@ -43,7 +44,7 @@ export default function SellerPage() {
 
   const [active, setActive] = useState<SellerTab>("overview");
   const [stats, setStats] = useState<SellerStats>({
-    activeProducts: 0,
+    activeServices: 0,
     pendingOrders: 0,
     monthlyRevenue: 0,
   });
@@ -91,14 +92,11 @@ export default function SellerPage() {
       const uid = user.uid;
 
       try {
-        // PRODUCTS: users/{uid}/products altında published olanları say
-        const productsQ = query(
-          collectionGroup(db, "products"),
-          where("sellerUID", "==", uid),
-          where("status", "==", "published")
-        );
-        const productsCountSnap = await getCountFromServer(productsQ);
-        const activeProducts = productsCountSnap.data().count;
+        // SERVICES: services koleksiyonunda ownerId'ye göre filtre
+        const ref = collection(db, "services");
+        const q = query(ref, where("ownerId", "==", user.uid), limit(500));
+        const servicesCountSnap = await getDocs(q);
+        const activeServices = servicesCountSnap.docs.length;
 
         // ORDERS: pending sayısı
         const ordersBase = USE_TOPLEVEL_ORDERS
@@ -133,7 +131,7 @@ export default function SellerPage() {
           return sum + total;
         }, 0);
 
-        setStats({ activeProducts, pendingOrders, monthlyRevenue });
+        setStats({ activeServices, pendingOrders, monthlyRevenue });
       } catch (err: any) {
         // Çok alanlı sorgularda Firestore index isteyebilir → konsolda "Create index" linki çıkar
         console.error("Seller stats sorgusunda hata/izin/index gereksinimi:", err?.message || err);
@@ -163,13 +161,17 @@ export default function SellerPage() {
         <OverviewPanel
           displayName={displayName}
           onCreate={() => switchTab("create")}
-          stats={stats}
+          stats={{
+            activeServices: stats.activeServices,
+            pendingOrders: stats.pendingOrders,
+            monthlyRevenue: stats.monthlyRevenue
+          }}
         />
       )}
 
-      {active === "products" && <ProductsPanel />}
+      {active === "services" && <ServicesPanel />}
 
-      {active === "create" && <CreateProductPanel />}
+      {active === "create" && <CreateServicePanel />}
 
       {active === "sales" && <SalesPanel />}
 
