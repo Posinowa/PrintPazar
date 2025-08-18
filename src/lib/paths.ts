@@ -3,9 +3,9 @@ export const usersCol = () => `users`;
 export const userDoc = (uid: string) => `users/${uid}`;
 export const profileDoc = (uid: string) => `users/${uid}/profile/profile`;
 
-/** ---- PRODUCTS (root) ---- */
-export const productsCol = () => `products`;
-export const productDoc = (productId: string) => `products/${productId}`;
+/** ---- SERVICES (root) ---- */
+export const servicesCol = () => `services`;
+export const serviceDoc = (serviceId: string) => `services/${serviceId}`;
 
 /** ---- DEVICES (root) ---- */
 export const devicesCol = () => `devices`;

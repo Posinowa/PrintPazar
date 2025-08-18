@@ -7,7 +7,7 @@ import { ResponsiveContainer, AreaChart, Area, Tooltip, XAxis, YAxis } from "rec
 
 type Props = {
     displayName: string;
-    stats: { activeProducts: number; pendingOrders: number; monthlyRevenue: number };
+    stats: { activeServices: number; pendingOrders: number; monthlyRevenue: number };
     onCreate: () => void;
 };
 
@@ -92,9 +92,9 @@ export default function OverviewPanel({ displayName, stats, onCreate }: Props) {
             {/* KPIs */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <MetricCard
-                    title="Aktif Ürün"
-                    value={stats.activeProducts}
-                    trend={{ value: stats.activeProducts, perc: stats.activeProducts ? 5 : 0, up: true }}
+                    title="Aktif Hizmet"
+                    value={stats.activeServices}
+                    trend={{ value: stats.activeServices, perc: stats.activeServices ? 5 : 0, up: true }}
                     subtitle="Yayında"
                 />
                 <MetricCard
@@ -153,18 +153,18 @@ export default function OverviewPanel({ displayName, stats, onCreate }: Props) {
                 </Card>
             </div>
 
-            {/* Empty state – hiç ürün yoksa göster */}
-            {stats.activeProducts === 0 && (
+            {/* Empty state – hiç hizmet yoksa göster */}
+            {stats.activeServices === 0 && (
                 <Card className="rounded-2xl border-dashed border-2 border-slate-300">
                     <CardContent className="py-10 text-center space-y-3">
                         <div className="mx-auto h-14 w-14 rounded-full bg-slate-100 flex items-center justify-center">
                             <Package className="h-7 w-7 text-slate-500" />
                         </div>
-                        <div className="text-lg font-medium text-slate-800">Henüz ürün eklenmemiş</div>
-                        <p className="text-sm text-slate-500">İlk ürününü ekleyerek satışa başla.</p>
+                        <div className="text-lg font-medium text-slate-800">Henüz hizmet eklenmemiş</div>
+                        <p className="text-sm text-slate-500">İlk hizmetinizi ekleyerek satışa başlayın.</p>
                         <div>
                             <Button onClick={onCreate} className="gap-2">
-                                <Plus className="h-4 w-4" /> Ürün Ekle
+                                <Plus className="h-4 w-4" /> Hizmet Ekle
                             </Button>
                         </div>
                     </CardContent>

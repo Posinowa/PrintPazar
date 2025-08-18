@@ -19,6 +19,8 @@ export interface UserCore {
   email: string;
   role: Role;
   photoURL?: string;
+  phoneNumber?: string;
+  phoneVerified: boolean;
   createdAt: ServerTimestamp;
 }
 export interface UserProfile {
@@ -35,6 +37,74 @@ export interface UserProfile {
 export type UserCoreDoc = WithId<UserCore>;
 export type UserProfileDoc = WithId<UserProfile>;
 
+/** ── Service (ROOT: /services/{serviceId}) ────────────────────────────── */
+export interface Service {
+  // Temel Bilgiler
+  ownerId: string;           // Hizmet sahibi kullanıcı ID'si
+  title: string;             // Hizmet adı (örn: '3D Yazıcı Hizmeti')
+  
+  // Fiyatlandırma
+  price: number;             // Saatlik veya adet ücreti
+  priceType: 'hourly' | 'per_item';
+  
+  // Açıklama ve Görseller
+  description: string;       // Detaylı hizmet açıklaması
+  imageUrl: string;         // Ana görsel URL'si
+  
+  // Onay Durumu
+  approvalStatus: 'pending' | 'approved' | 'rejected';
+  
+  // Meta
+  category?: string;        // Hizmet kategorisi
+  tags?: string[];          // Arama etiketleri
+  
+  // Zaman Damgaları
+  createdAt: ServerTimestamp;
+  updatedAt: ServerTimestamp;
+}
+
+export type ServiceDoc = WithId<Service>;
+
+export type ServiceCreate = Omit<Service, 'createdAt' | 'updatedAt' | 'approvalStatus'> & {
+  createdAt?: ServerTimestamp;
+  updatedAt?: ServerTimestamp;
+};
+
+export type ServiceUpdate = Partial<Service> & { updatedAt: ServerTimestamp };
+
+/** ── Device (ROOT: /devices/{deviceId}) ────────────────────────────────── */
+export interface Device {
+  // Temel Bilgiler
+  name: string;             // Cihaz adı/modeli (örn: 'Creality Ender 3 V2')
+  serviceId: string;        // Bağlı olduğu hizmet ID'si
+  
+  // Teknik Özellikler
+  brand?: string;           // Marka
+  model?: string;           // Model
+  specs?: Record<string, string>; // Teknik özellikler
+  
+  // Görsel ve Açıklama
+  photoUrl: string;         // Cihaz görseli
+  description: string;      // Detaylı açıklama
+  
+  // Durum ve Konum
+  status: 'available' | 'in_use' | 'maintenance' | 'unavailable';
+  location?: {
+    address: string;
+    city: string;
+    coordinates?: {
+      lat: number;
+      lng: number;
+    };
+  };
+  
+  // Zaman Damgaları
+  createdAt: ServerTimestamp;
+  updatedAt: ServerTimestamp;
+}
+
+export type DeviceDoc = WithId<Device>;
+
 /** ── Portfolio (ROOT: /portfolios/{itemId}) ────────────────────────────── */
 export interface PortfolioItem {
   ownerUID: string;
@@ -44,103 +114,49 @@ export interface PortfolioItem {
   createdAt: ServerTimestamp;
   tags?: string[];
 }
+
 export type PortfolioItemDoc = WithId<PortfolioItem>;
 
-/** ── Product (ROOT: /products/{productId}) ─────────────────────────────── */
-export type ProductStatus = "pending" | "published" | "rejected";
-
-export interface Product {
-  title: string;
-  description?: string;
-  price: number;
-  category: string;
-  images: string[]; // Tebi public URLs
-  storage?: { provider: "tebi"; bucket?: string; key: string }[];
-  sellerUID: string;
-  sellerName?: string;
-  status: ProductStatus;
-  createdAt: ServerTimestamp;
-  updatedAt: ServerTimestamp;
-  approvedAt?: ServerTimestamp;
-  approvedBy?: string;
-  rejectedAt?: ServerTimestamp;
-  rejectReason?: string;
-}
-export type ProductDoc = WithId<Product>;
-
-export type ProductCreate = Omit<Product, "createdAt" | "updatedAt"> & {
-  createdAt?: ServerTimestamp;
-  updatedAt?: ServerTimestamp;
-};
-export type ProductUpdate = Partial<Product> & { updatedAt: ServerTimestamp };
-
-export type ProductListItem = Omit<ProductDoc, "createdAt" | "updatedAt"> & {
-  createdAt?: Date | Timestamp;
-  updatedAt?: Date | Timestamp;
-};
-
-/** ── Device (ROOT: /devices/{deviceId}) ────────────────────────────────── */
-export interface DeviceSpecs {
-  brand?: string;
-  model?: string;
-  serial?: string;
-}
-export interface Device {
-  title: string;
-  shortDesc: string;
-  coverUrl: string;
-  coverKey: string;
-  city: string;
-  district?: string;
-  category: string;
-  tags: string[];
-  specs: DeviceSpecs;
-  ownerUID: string;
-  status: DeviceStatus;
-  createdAt: ServerTimestamp;
-  updatedAt: ServerTimestamp;
-  views: number;
-}
-export interface DevicePrivateInfo {
-  price: number;
-  sellerPhone: string;
-  whatsappLink?: string;
-  contactNote?: string;
-}
-export type DeviceDoc = WithId<Device>;
-
 /** ── Favorites (ROOT: /favorites/{favId}) ──────────────────────────────── */
-export type FavoriteTargetType = "device" | "product" | "seller" | "portfolio";
+export type FavoriteTargetType = 'device' | 'service' | 'seller' | 'portfolio';
+
 export interface Favorite {
   userUID: string;
   targetType: FavoriteTargetType;
   targetId: string;
   createdAt: ServerTimestamp;
 }
+
 export type FavoriteDoc = WithId<Favorite>;
 
-/** ── Orders & Sales (ROOT) ─────────────────────────────────────────────── */
+/** ── Orders (ROOT: /orders/{orderId}) ──────────────────────────────────── */
 export interface Order {
   buyerUID: string;
   sellerUID: string;
-  productId?: string;
+  serviceId: string;
   deviceId?: string;
-  status: OrderStatus;
+  status: 'pending' | 'in_progress' | 'completed' | 'cancelled';
   createdAt: ServerTimestamp;
+  updatedAt: ServerTimestamp;
   notes?: string;
 }
-export type OrderDoc = WithId<Order>;
-export type Sale = Order;
-export type SaleDoc = WithId<Sale>;
 
-/** ── Reports (ROOT: /reports/{reportId}) ───────────────────────────────── */
+export type OrderDoc = WithId<Order>;
+
+/** ── Reports (ROOT: /reports/{reportId}) ──────────────────────────────── */
+export type ReportType = 'device' | 'service' | 'seller' | 'portfolio';
+
 export interface Report {
-  type: "device" | "seller" | "product" | "portfolio";
+  type: ReportType;
   targetId: string;
   reason: string;
   reporterUID: string;
   createdAt: ServerTimestamp;
+  resolved: boolean;
+  resolvedAt?: ServerTimestamp;
+  resolvedBy?: string;
 }
+
 export type ReportDoc = WithId<Report>;
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -151,6 +167,7 @@ export interface AppUser {
   id: string;
   email: string;
   emailVerified: boolean;
+  phoneNumber?: string;
   phoneVerified: boolean;
   displayName: string;
   role: Role;
@@ -158,6 +175,7 @@ export interface AppUser {
   profile: Partial<UserProfile>;
   photoURL: string | null;
 }
+
 export type User = AppUser;
 
 export interface AuthContextType {
@@ -168,7 +186,10 @@ export interface AuthContextType {
     email: string,
     password: string,
     displayName: string,
-    role: Role
+    role: Role,
+    phoneNumber?: string
   ) => Promise<{ user: FirebaseUser; emailSent: boolean; emailError?: string }>;
   logout: () => Promise<void>;
+  verifyPhone: (verificationId: string, code: string) => Promise<boolean>;
+  sendPhoneVerification: (phoneNumber: string) => Promise<string>;
 }
