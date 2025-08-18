@@ -47,7 +47,6 @@ PrintPazar’ın amacı, 3D baskı ekosistemini herkes için daha erişilebilir,
 * **Frontend:** Next.js + TypeScript + TailwindCSS
 * **Backend:** Firebase (Auth, Firestore, Storage)
 * **Depolama:** Tebi.io (S3 uyumlu)
-* **CI/CD:** Vercel
 
 ---
 
@@ -79,11 +78,11 @@ NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=...
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
 NEXT_PUBLIC_FIREBASE_APP_ID=...
 
-TEBI_ENDPOINT=https://s3.tebi.io
-TEBI_BUCKET=printpazar-media
+TEBI_ENDPOINT=https:...
+TEBI_BUCKET=....
 TEBI_ACCESS_KEY=...
 TEBI_SECRET_KEY=...
-NEXT_PUBLIC_TEBI_PUBLIC_BASE=https://s3.tebi.io/printpazar-media
+NEXT_PUBLIC_TEBI_PUBLIC_BASE=https:...
 ```
 
 ---
@@ -111,7 +110,7 @@ NEXT_PUBLIC_TEBI_PUBLIC_BASE=https://s3.tebi.io/printpazar-media
 
 ## 📞 İletişim
 
-* E-posta: [info@printpazar.com](mailto:info@printpazar.com)
+* E-posta: [info@posinowa.com](mailto:info@posinowa.com)
 
 ---
 
